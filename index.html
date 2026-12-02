@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CardioRisk — Cardiovascular Risk Assessment Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            clinical: {
+              navy: '#0F172A',
+              teal: '#0D9488',
+              tealDark: '#0F766E',
+              tealSoft: '#F0FDFA',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .gauge-arc {
+      transition: stroke-dashoffset 700ms cubic-bezier(0.22, 1, 0.36, 1), stroke 300ms ease;
+    }
+    .bar-fill {
+      transition: width 700ms cubic-bezier(0.22, 1, 0.36, 1), background-color 300ms ease;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      opacity: 0.6;
+    }
+    @media print {
+      @page {
+        margin: 14mm;
+      }
+      body {
+        background: #ffffff !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-800 antialiased flex flex-col">
+  <!-- Top Clinical Header -->
+  <header class="bg-white border-b border-slate-200/80 sticky top-0 z-30 backdrop-blur-md bg-white/95 print:hidden">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-slate-900 to-teal-700 flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900">CardioRisk</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teal-50 text-teal-700 border border-teal-200">
+              Clinical Screening
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block">Cardiovascular Risk Assessment Portal</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button
+          type="button"
+          id="btnAdminHistory"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition cursor-pointer"
+        >
+          <svg class="w-3.5 h-3.5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+          <span>Admin History</span>
+          <span id="historyCountBadge" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 text-white tabular-nums">0</span>
+        </button>
+
+        <span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+          <span id="healthDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span>HistGradientBoosting</span>
+          <span class="font-mono text-[11px] text-slate-500">AUC 0.80</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print:hidden">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT COLUMN: Patient Input Form -->
+      <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <!-- Form Header with Reference Ranges & Reset Form -->
+        <div class="px-5 sm:px-6 py-4 bg-slate-50/70 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Patient Intake &amp; Vitals</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Enter verified clinical measurements to run risk screening.</p>
+            </div>
+            <button
+              type="button"
+              id="btnReferenceRanges"
+              aria-expanded="false"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 transition cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Reference Ranges
+            </button>
+          </div>
+
+          <button
+            type="button"
+            id="btnResetForm"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 active:scale-[0.99] transition cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Reset Form
+          </button>
+        </div>
+
+        <!-- Collapsible Clinical Reference Ranges Card -->
+        <div
+          id="referenceRangesCard"
+          class="hidden border-b border-teal-200/80 bg-teal-50/40 px-5 sm:px-6 py-4"
+        >
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-teal-900">Clinical Reference Cutoffs</h3>
+            <button
+              type="button"
+              id="btnCloseReference"
+              class="text-xs font-semibold text-teal-700 hover:text-teal-900 cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="rounded-xl bg-white border border-teal-200/70 p-3 space-y-1">
+              <span class="block font-bold text-slate-900">Blood Pressure (mmHg)</span>
+              <p class="text-slate-600"><span class="font-semibold text-emerald-700">Normal:</span> &lt;120 / &lt;80</p>
+              <p class="text-slate-600"><span class="font-semibold text-amber-700">Elevated:</span> 120–139 / 80–89</p>
+              <p class="text-slate-600"><span class="font-semibold text-rose-700">Hypertension:</span> &ge;140 / &ge;90</p>
+              <p class="text-slate-500 text-[11px]">Pulse Pressure optimal: &lt;60 mmHg</p>
+            </div>
+            <div class="rounded-xl bg-white border border-teal-200/70 p-3 space-y-1">
+              <span class="block font-bold text-slate-900">BMI Ranges (kg/m²)</span>
+              <p class="text-slate-600"><span class="font-semibold text-amber-700">Underweight:</span> &lt;18.5</p>
+              <p class="text-slate-600"><span class="font-semibold text-emerald-700">Healthy:</span> 18.5 – 24.9</p>
+              <p class="text-slate-600"><span class="font-semibold text-amber-700">Overweight:</span> 25.0 – 29.9</p>
+              <p class="text-slate-600"><span class="font-semibold text-rose-700">Obese:</span> &ge;30.0</p>
+            </div>
+            <div class="rounded-xl bg-white border border-teal-200/70 p-3 space-y-1">
+              <span class="block font-bold text-slate-900">Cholesterol &amp; Glucose</span>
+              <p class="text-slate-600"><span class="font-semibold text-emerald-700">Level 1:</span> Normal</p>
+              <p class="text-slate-600"><span class="font-semibold text-amber-700">Level 2:</span> Above Normal</p>
+              <p class="text-slate-600"><span class="font-semibold text-rose-700">Level 3:</span> Well Above Normal</p>
+            </div>
+          </div>
+        </div>
+
+        <form id="riskForm" class="p-5 sm:p-6 space-y-5" novalidate>
+          <!-- Validation Alert Banner -->
+          <div
+            id="formErrorBanner"
+            class="hidden rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 flex items-start gap-2.5"
+            role="alert"
+          >
+            <svg class="w-5 h-5 text-rose-600 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <div>
+              <p class="font-semibold text-xs uppercase tracking-wide text-rose-700">Validation Error</p>
+              <p id="formErrorText" class="text-xs sm:text-sm mt-0.5"></p>
+            </div>
+          </div>
+
+          <!-- Optional Patient Name / Case ID -->
+          <div class="rounded-xl border border-slate-200/80 bg-slate-50/40 px-4 py-3.5">
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="patient_name" class="text-xs font-semibold text-slate-700">Patient Name or Case ID (Optional)</label>
+              <span class="text-[11px] text-slate-400">Auto-labels as Patient #N if left blank</span>
+            </div>
+            <input
+              type="text"
+              id="patient_name"
+              name="patient_name"
+              maxlength="80"
+              placeholder="e.g. Rajesh Sharma or OPD-104"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 font-medium placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600 transition"
+            />
+          </div>
+
+          <!-- SECTION 1: Demographics & Body Metrics -->
+          <div class="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-md bg-slate-900 text-white text-xs font-bold flex items-center justify-center">1</span>
+                <h3 class="text-sm font-bold text-slate-900">Demographics &amp; Body Metrics</h3>
+              </div>
+              <!-- Live BMI Badge -->
+              <span
+                id="liveBmiBadge"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 tabular-nums"
+              >
+                BMI: -- kg/m²
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- Age in Years -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="age_years" class="text-xs font-semibold text-slate-700">Age (Years)</label>
+                  <span id="ageDaysHint" class="text-[11px] font-mono text-slate-400 tabular-nums">18–100 yrs</span>
+                </div>
+                <input
+                  type="number"
+                  id="age_years"
+                  name="age_years"
+                  min="18"
+                  max="100"
+                  step="0.1"
+                  placeholder="e.g. 48"
+                  required
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 font-medium tabular-nums placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600 transition"
+                />
+              </div>
+
+              <!-- Gender -->
+              <div>
+                <span class="block text-xs font-semibold text-slate-700 mb-1.5">Biological Sex</span>
+                <div class="grid grid-cols-2 gap-2">
+                  <label class="cursor-pointer">
+                    <input type="radio" name="gender" value="1" class="peer sr-only" />
+                    <div class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center text-sm font-medium text-slate-600 peer-checked:border-teal-600 peer-checked:bg-teal-50 peer-checked:text-teal-800 peer-checked:font-semibold transition">
+                      Female
+                    </div>
+                  </label>
+                  <label class="cursor-pointer">
+                    <input type="radio" name="gender" value="2" class="peer sr-only" />
+                    <div class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center text-sm font-medium text-slate-600 peer-checked:border-teal-600 peer-checked:bg-teal-50 peer-checked:text-teal-800 peer-checked:font-semibold transition">
+                      Male
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Height (cm) -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="height" class="text-xs font-semibold text-slate-700">Height (cm)</label>
+                  <span class="text-[11px] font-mono text-slate-400">130–220 cm</span>
+                </div>
+                <input
+                  type="number"
+                  id="height"
+                  name="height"
+                  min="130"
+                  max="220"
+                  step="1"
+                  placeholder="e.g. 168"
+                  required
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 font-medium tabular-nums placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600 transition"
+                />
+              </div>
+
+              <!-- Weight (kg) -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="weight" class="text-xs font-semibold text-slate-700">Weight (kg)</label>
+                  <span class="text-[11px] font-mono text-slate-400">35–200 kg</span>
+                </div>
+                <input
+                  type="number"
+                  id="weight"
+                  name="weight"
+                  min="35"
+                  max="200"
+                  step="0.5"
+                  placeholder="e.g. 72"
+                  required
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 font-medium tabular-nums placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600 transition"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 2: Vitals & Lab Levels -->
+          <div class="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-md bg-slate-900 text-white text-xs font-bold flex items-center justify-center">2</span>
+                <h3 class="text-sm font-bold text-slate-900">Vitals &amp; Lab Levels</h3>
+              </div>
+              <!-- Live Pulse Pressure Badge -->
+              <span
+                id="livePulseBadge"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 tabular-nums"
+              >
+                Pulse Pressure: -- mmHg
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- Systolic BP -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="ap_hi" class="text-xs font-semibold text-slate-700">Systolic BP (ap_hi)</label>
+                  <span class="text-[11px] font-mono text-slate-400">60–250 mmHg</span>
+                </div>
+                <input
+                  type="number"
+                  id="ap_hi"
+                  name="ap_hi"
+                  min="60"
+                  max="250"
+                  step="1"
+                  placeholder="e.g. 120"
+                  required
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 font-medium tabular-nums placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600 transition"
+                />
+                <p class="mt-1 text-[11px] text-slate-500">Normal: &lt;120 mmHg · Hypertension: &ge;140 mmHg</p>
+              </div>
+
+              <!-- Diastolic BP -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="ap_lo" class="text-xs font-semibold text-slate-700">Diastolic BP (ap_lo)</label>
+                  <span class="text-[11px] font-mono text-slate-400">40–180 mmHg</span>
+                </div>
+                <input
+                  type="number"
+                  id="ap_lo"
+                  name="ap_lo"
+                  min="40"
+                  max="180"
+                  step="1"
+                  placeholder="e.g. 80"
+                  required
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 font-medium tabular-nums placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600 transition"
+                />
+                <p class="mt-1 text-[11px] text-slate-500">Normal: &lt;80 mmHg · Hypertension: &ge;90 mmHg</p>
+              </div>
+
+              <!-- Cholesterol -->
+              <div>
+                <label for="cholesterol" class="block text-xs font-semibold text-slate-700 mb-1.5">Cholesterol Level</label>
+                <select
+                  id="cholesterol"
+                  name="cholesterol"
+                  required
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600 transition"
+                >
+                  <option value="" selected disabled>Select cholesterol level</option>
+                  <option value="1">1 — Normal</option>
+                  <option value="2">2 — Above Normal</option>
+                  <option value="3">3 — Well Above Normal</option>
+                </select>
+              </div>
+
+              <!-- Glucose -->
+              <div>
+                <label for="gluc" class="block text-xs font-semibold text-slate-700 mb-1.5">Blood Glucose Level</label>
+                <select
+                  id="gluc"
+                  name="gluc"
+                  required
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-600 transition"
+                >
+                  <option value="" selected disabled>Select glucose level</option>
+                  <option value="1">1 — Normal</option>
+                  <option value="2">2 — Above Normal</option>
+                  <option value="3">3 — Well Above Normal</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- SECTION 3: Lifestyle Habits -->
+          <div class="rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 sm:p-5 space-y-4">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-md bg-slate-900 text-white text-xs font-bold flex items-center justify-center">3</span>
+              <h3 class="text-sm font-bold text-slate-900">Lifestyle Habits</h3>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <!-- Smoking Toggle -->
+              <label class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 cursor-pointer hover:border-slate-300 transition">
+                <div>
+                  <span class="block text-xs font-semibold text-slate-800">Smoking</span>
+                  <span id="smokeLabel" class="text-[11px] text-slate-500">No (Non-smoker)</span>
+                </div>
+                <div class="relative inline-flex items-center shrink-0">
+                  <input type="checkbox" id="smoke" name="smoke" class="sr-only peer" />
+                  <div class="w-10 h-6 bg-slate-200 rounded-full peer peer-checked:bg-rose-600 transition-colors"></div>
+                  <div class="absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform peer-checked:translate-x-4"></div>
+                </div>
+              </label>
+
+              <!-- Alcohol Toggle -->
+              <label class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 cursor-pointer hover:border-slate-300 transition">
+                <div>
+                  <span class="block text-xs font-semibold text-slate-800">Alcohol Intake</span>
+                  <span id="alcoLabel" class="text-[11px] text-slate-500">No</span>
+                </div>
+                <div class="relative inline-flex items-center shrink-0">
+                  <input type="checkbox" id="alco" name="alco" class="sr-only peer" />
+                  <div class="w-10 h-6 bg-slate-200 rounded-full peer peer-checked:bg-amber-600 transition-colors"></div>
+                  <div class="absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform peer-checked:translate-x-4"></div>
+                </div>
+              </label>
+
+              <!-- Physically Active Toggle -->
+              <label class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 cursor-pointer hover:border-slate-300 transition">
+                <div>
+                  <span class="block text-xs font-semibold text-slate-800">Physically Active</span>
+                  <span id="activeLabel" class="text-[11px] text-slate-500">No (Sedentary)</span>
+                </div>
+                <div class="relative inline-flex items-center shrink-0">
+                  <input type="checkbox" id="active" name="active" class="sr-only peer" />
+                  <div class="w-10 h-6 bg-slate-200 rounded-full peer peer-checked:bg-teal-600 transition-colors"></div>
+                  <div class="absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow-sm transition-transform peer-checked:translate-x-4"></div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Submit Button -->
+          <button
+            type="submit"
+            id="submitBtn"
+            class="w-full py-3.5 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.995] text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2.5 transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            <svg id="submitIcon" class="w-4 h-4 text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+            <svg id="submitSpinner" class="hidden w-4 h-4 animate-spin text-teal-300" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+            </svg>
+            <span id="submitBtnText">Analyze Cardiovascular Risk</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- RIGHT COLUMN: Live Risk Assessment Panel -->
+      <aside class="lg:col-span-5 lg:sticky lg:top-24 bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+        <div class="px-5 sm:px-6 py-4 bg-slate-900 text-white flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h2 class="text-base font-bold tracking-tight">Live Risk Assessment</h2>
+            <p id="resultPatientLabel" class="text-xs text-slate-300 mt-0.5 truncate">Model probability &amp; clinical factor breakdown</p>
+          </div>
+          <span
+            id="riskTierBadge"
+            class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700 shrink-0"
+          >
+            Awaiting Input
+          </span>
+        </div>
+
+        <!-- Empty / Ready State -->
+        <div id="emptyResultState" class="p-6 sm:p-8 text-center space-y-4">
+          <div class="mx-auto w-14 h-14 rounded-2xl bg-teal-50 border border-teal-100 flex items-center justify-center">
+            <svg class="w-7 h-7 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h3l2-6 4 12 2-6h7" />
+            </svg>
+          </div>
+          <div class="space-y-1.5">
+            <h3 class="text-sm font-bold text-slate-900">Ready for Risk Analysis</h3>
+            <p class="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
+              Enter the patient's demographics, vitals, and lifestyle details on the left, then click
+              <span class="font-semibold text-slate-700">Analyze Cardiovascular Risk</span>.
+            </p>
+          </div>
+          <div class="pt-2 grid grid-cols-3 gap-2 text-[11px] font-medium text-slate-500">
+            <div class="rounded-lg bg-emerald-50/70 border border-emerald-200/70 py-2 px-1.5">
+              <span class="block font-bold text-emerald-700">&lt; 40%</span>
+              Low Risk
+            </div>
+            <div class="rounded-lg bg-amber-50/70 border border-amber-200/70 py-2 px-1.5">
+              <span class="block font-bold text-amber-700">40%–65%</span>
+              Moderate
+            </div>
+            <div class="rounded-lg bg-rose-50/70 border border-rose-200/70 py-2 px-1.5">
+              <span class="block font-bold text-rose-700">&gt; 65%</span>
+              High Risk
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Prediction State -->
+        <div id="resultContent" class="hidden p-5 sm:p-6 space-y-6">
+          <!-- Semi-Circular Risk Gauge -->
+          <div class="flex flex-col items-center pt-1">
+            <div class="relative w-60 h-32 flex items-end justify-center">
+              <svg viewBox="0 0 220 120" class="w-full h-full overflow-visible">
+                <path
+                  d="M 22 108 A 88 88 0 0 1 198 108"
+                  fill="none"
+                  stroke="#E2E8F0"
+                  stroke-width="16"
+                  stroke-linecap="round"
+                />
+                <path
+                  id="gaugeArc"
+                  d="M 22 108 A 88 88 0 0 1 198 108"
+                  fill="none"
+                  stroke="#0D9488"
+                  stroke-width="16"
+                  stroke-linecap="round"
+                  stroke-dasharray="276.46"
+                  stroke-dashoffset="276.46"
+                  class="gauge-arc"
+                />
+              </svg>
+              <div class="absolute bottom-1 text-center">
+                <span id="probabilityText" class="text-4xl font-extrabold tracking-tight text-slate-900 tabular-nums">0.0%</span>
+                <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mt-0.5">CVD Risk Probability</span>
+              </div>
+            </div>
+
+            <!-- Linear Progress Bar with Threshold Markers -->
+            <div class="w-full mt-4 space-y-1.5">
+              <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200/80 relative">
+                <div id="riskProgressBar" class="h-full rounded-full bar-fill bg-teal-600" style="width: 0%"></div>
+              </div>
+              <div class="flex justify-between text-[10px] font-mono text-slate-400 tabular-nums px-0.5">
+                <span>0%</span>
+                <span>40% (Mod)</span>
+                <span>65% (High)</span>
+                <span>100%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Computed Feature Summary Strip -->
+          <div class="grid grid-cols-3 gap-2.5">
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-2.5 text-center">
+              <span class="block text-[11px] text-slate-500 font-medium">BMI</span>
+              <span id="resBmi" class="text-sm font-bold text-slate-900 tabular-nums">--</span>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-2.5 text-center">
+              <span class="block text-[11px] text-slate-500 font-medium">Pulse Press.</span>
+              <span id="resPulse" class="text-sm font-bold text-slate-900 tabular-nums">--</span>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-2.5 text-center">
+              <span class="block text-[11px] text-slate-500 font-medium">Age (Days)</span>
+              <span id="resAgeDays" class="text-sm font-bold text-slate-900 tabular-nums">--</span>
+            </div>
+          </div>
+
+          <!-- Printable / Downloadable Report Actions -->
+          <div class="flex flex-col sm:flex-row gap-2">
+            <button
+              type="button"
+              id="btnDownloadReport"
+              class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-[0.995] text-white text-xs font-semibold shadow-sm transition cursor-pointer"
+            >
+              <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              Download Patient Report
+            </button>
+            <button
+              type="button"
+              id="btnPrintReport"
+              class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold transition cursor-pointer"
+              title="Open print / Save as PDF dialog"
+            >
+              <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+              </svg>
+              Print / PDF
+            </button>
+          </div>
+
+          <!-- Key Contributing Factors -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Key Contributing Factors</h3>
+              <span id="factorCountBadge" class="text-[11px] font-semibold text-slate-500"></span>
+            </div>
+            <ul id="factorsList" class="space-y-2.5"></ul>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Admin History & Case Comparison Modal -->
+  <div
+    id="adminModal"
+    class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 print:hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="adminModalTitle"
+  >
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-5xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 sm:px-6 py-4 bg-slate-900 text-white flex items-center justify-between gap-3">
+        <div>
+          <h2 id="adminModalTitle" class="text-base font-bold">Admin Assessment History &amp; Comparison</h2>
+          <p class="text-xs text-slate-300 mt-0.5">Select any two patient records to compare clinical vitals and risk scores side by side.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            id="btnClearHistory"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-rose-700 text-slate-200 border border-slate-700 transition cursor-pointer"
+          >
+            Clear History
+          </button>
+          <button
+            type="button"
+            id="btnCloseAdminModal"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-5">
+        <!-- Side-by-Side Comparison Area -->
+        <div id="comparisonPanel" class="hidden rounded-xl border border-teal-200 bg-teal-50/40 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-teal-900">Side-by-Side Case Comparison</h3>
+            <span class="text-[11px] text-teal-700 font-medium">2 selected cases</span>
+          </div>
+          <div id="comparisonGrid" class="overflow-x-auto"></div>
+        </div>
+
+        <!-- History Table -->
+        <div id="historyEmptyState" class="py-10 text-center text-sm text-slate-500">
+          No patient screenings recorded in this session yet. Analyze a patient profile to populate Admin history.
+        </div>
+
+        <div id="historyTableWrapper" class="hidden overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-50 text-slate-600 uppercase tracking-wider text-[11px] border-b border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3">Compare</th>
+                <th class="py-2.5 px-3">Patient / Case ID</th>
+                <th class="py-2.5 px-3">Age / Sex</th>
+                <th class="py-2.5 px-3">BP (mmHg)</th>
+                <th class="py-2.5 px-3">BMI</th>
+                <th class="py-2.5 px-3">Risk Score</th>
+                <th class="py-2.5 px-3">Risk Tier</th>
+                <th class="py-2.5 px-3">Timestamp</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody" class="divide-y divide-slate-200/80 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Academic Footer -->
+  <footer class="border-t border-slate-200/80 bg-white mt-auto print:hidden">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p>
+        <span class="font-semibold text-slate-700">CardioRisk:</span>
+        Academic ML clinical screening prototype (HistGradientBoostingClassifier · ROC-AUC: 0.80). Not a substitute for professional medical diagnosis.
+      </p>
+      <p class="font-mono text-[11px] text-slate-400">Cardiovascular Risk Assessment Portal</p>
+    </div>
+  </footer>
+
+  <!-- Dedicated Printable Summary View (rendered for print / Save as PDF) -->
+  <section id="printReportContainer" class="hidden print:block max-w-3xl mx-auto text-slate-900"></section>
+
+  <script>
+    const BOUNDS = {
+      age_years: { min: 18, max: 100, label: 'Age (Years)' },
+      height: { min: 130, max: 220, label: 'Height (cm)' },
+      weight: { min: 35, max: 200, label: 'Weight (kg)' },
+      ap_hi: { min: 60, max: 250, label: 'Systolic BP' },
+      ap_lo: { min: 40, max: 180, label: 'Diastolic BP' },
+    };
+
+    const form = document.getElementById('riskForm');
+    const patientNameInput = document.getElementById('patient_name');
+    const ageInput = document.getElementById('age_years');
+    const heightInput = document.getElementById('height');
+    const weightInput = document.getElementById('weight');
+    const apHiInput = document.getElementById('ap_hi');
+    const apLoInput = document.getElementById('ap_lo');
+    const cholesterolSelect = document.getElementById('cholesterol');
+    const glucSelect = document.getElementById('gluc');
+    const smokeCheckbox = document.getElementById('smoke');
+    const alcoCheckbox = document.getElementById('alco');
+    const activeCheckbox = document.getElementById('active');
+
+    const liveBmiBadge = document.getElementById('liveBmiBadge');
+    const livePulseBadge = document.getElementById('livePulseBadge');
+    const ageDaysHint = document.getElementById('ageDaysHint');
+    const formErrorBanner = document.getElementById('formErrorBanner');
+    const formErrorText = document.getElementById('formErrorText');
+
+    let lastAssessment = null;
+    let historyRecords = [];
+    let selectedCompareIds = [];
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getBmiCategory(bmi) {
+      if (bmi < 18.5) return 'Underweight';
+      if (bmi < 25.0) return 'Normal';
+      if (bmi < 30.0) return 'Overweight';
+      return 'Obese';
+    }
+
+    function getLabLabel(level) {
+      if (level === 1) return '1 — Normal';
+      if (level === 2) return '2 — Above Normal';
+      return '3 — Well Above Normal';
+    }
+
+    function updateToggleLabels() {
+      const smokeLabel = document.getElementById('smokeLabel');
+      smokeLabel.textContent = smokeCheckbox.checked ? 'Yes (Smoker)' : 'No (Non-smoker)';
+      smokeLabel.className = smokeCheckbox.checked
+        ? 'text-[11px] text-rose-700 font-semibold'
+        : 'text-[11px] text-slate-500';
+
+      const alcoLabel = document.getElementById('alcoLabel');
+      alcoLabel.textContent = alcoCheckbox.checked ? 'Yes' : 'No';
+      alcoLabel.className = alcoCheckbox.checked
+        ? 'text-[11px] text-amber-700 font-semibold'
+        : 'text-[11px] text-slate-500';
+
+      const activeLabel = document.getElementById('activeLabel');
+      activeLabel.textContent = activeCheckbox.checked ? 'Yes (Active)' : 'No (Sedentary)';
+      activeLabel.className = activeCheckbox.checked
+        ? 'text-[11px] text-teal-700 font-medium'
+        : 'text-[11px] text-slate-500';
+    }
+
+    function updateLiveMetrics() {
+      const ageRaw = ageInput.value.trim();
+      const ageY = parseFloat(ageRaw);
+      if (ageRaw !== '' && !Number.isNaN(ageY) && ageY >= BOUNDS.age_years.min && ageY <= BOUNDS.age_years.max) {
+        const ageDays = Math.round(ageY * 365.25);
+        ageDaysHint.textContent = `${ageDays.toLocaleString()} days`;
+      } else {
+        ageDaysHint.textContent = '18–100 yrs';
+      }
+
+      const hRaw = heightInput.value.trim();
+      const wRaw = weightInput.value.trim();
+      const h = parseFloat(hRaw);
+      const w = parseFloat(wRaw);
+      if (hRaw === '' || wRaw === '') {
+        liveBmiBadge.textContent = 'BMI: -- kg/m²';
+        liveBmiBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 tabular-nums';
+      } else if (
+        !Number.isNaN(h) &&
+        !Number.isNaN(w) &&
+        h >= BOUNDS.height.min &&
+        h <= BOUNDS.height.max &&
+        w >= BOUNDS.weight.min &&
+        w <= BOUNDS.weight.max
+      ) {
+        const bmi = w / Math.pow(h / 100, 2);
+        const category = getBmiCategory(bmi);
+        let classes = 'bg-emerald-50 text-emerald-800 border-emerald-200';
+        if (category === 'Underweight' || category === 'Overweight') {
+          classes = 'bg-amber-50 text-amber-800 border-amber-200';
+        } else if (category === 'Obese') {
+          classes = 'bg-rose-50 text-rose-800 border-rose-200';
+        }
+        liveBmiBadge.textContent = `BMI: ${bmi.toFixed(1)} kg/m² · ${category}`;
+        liveBmiBadge.className = `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border tabular-nums ${classes}`;
+      } else {
+        liveBmiBadge.textContent = 'BMI: Out of range';
+        liveBmiBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 tabular-nums';
+      }
+
+      const hiRaw = apHiInput.value.trim();
+      const loRaw = apLoInput.value.trim();
+      const hi = parseFloat(hiRaw);
+      const lo = parseFloat(loRaw);
+      if (hiRaw === '' || loRaw === '') {
+        livePulseBadge.textContent = 'Pulse Pressure: -- mmHg';
+        livePulseBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200 tabular-nums';
+      } else if (!Number.isNaN(hi) && !Number.isNaN(lo)) {
+        const pp = Math.round(hi - lo);
+        if (pp <= 0) {
+          livePulseBadge.textContent = 'Invalid: Systolic ≤ Diastolic';
+          livePulseBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 tabular-nums';
+        } else if (pp >= 60) {
+          livePulseBadge.textContent = `Pulse Pressure: ${pp} mmHg · Wide`;
+          livePulseBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 tabular-nums';
+        } else {
+          livePulseBadge.textContent = `Pulse Pressure: ${pp} mmHg · Normal`;
+          livePulseBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200 tabular-nums';
+        }
+      }
+    }
+
+    function showError(message) {
+      formErrorText.textContent = message;
+      formErrorBanner.classList.remove('hidden');
+    }
+
+    function clearError() {
+      formErrorBanner.classList.add('hidden');
+      formErrorText.textContent = '';
+    }
+
+    function validateInputs() {
+      if (!document.querySelector('input[name="gender"]:checked')) {
+        return 'Please select Biological Sex (Female or Male).';
+      }
+
+      const rawChecks = [
+        { key: 'age_years', raw: ageInput.value.trim(), integer: false },
+        { key: 'height', raw: heightInput.value.trim(), integer: true },
+        { key: 'weight', raw: weightInput.value.trim(), integer: false },
+        { key: 'ap_hi', raw: apHiInput.value.trim(), integer: true },
+        { key: 'ap_lo', raw: apLoInput.value.trim(), integer: true },
+      ];
+
+      for (const { key, raw, integer } of rawChecks) {
+        const { min, max, label } = BOUNDS[key];
+        if (raw === '') {
+          return `${label} is required.`;
+        }
+        const val = Number(raw);
+        if (!Number.isFinite(val) || val < min || val > max) {
+          return `${label} must be between ${min} and ${max}.`;
+        }
+        if (integer && !Number.isInteger(val)) {
+          return `${label} must be a whole number.`;
+        }
+      }
+
+      const ap_hi = Number(apHiInput.value.trim());
+      const ap_lo = Number(apLoInput.value.trim());
+      if (ap_hi <= ap_lo) {
+        return `Systolic BP (${ap_hi} mmHg) must be strictly greater than Diastolic BP (${ap_lo} mmHg).`;
+      }
+
+      if (!cholesterolSelect.value) {
+        return 'Please select a Cholesterol Level.';
+      }
+      if (!glucSelect.value) {
+        return 'Please select a Blood Glucose Level.';
+      }
+
+      return null;
+    }
+
+    function resetFormAndResults() {
+      form.reset();
+      patientNameInput.value = '';
+      ageInput.value = '';
+      heightInput.value = '';
+      weightInput.value = '';
+      apHiInput.value = '';
+      apLoInput.value = '';
+      cholesterolSelect.value = '';
+      glucSelect.value = '';
+      smokeCheckbox.checked = false;
+      alcoCheckbox.checked = false;
+      activeCheckbox.checked = false;
+      document.querySelectorAll('input[name="gender"]').forEach((r) => {
+        r.checked = false;
+      });
+
+      clearError();
+      updateToggleLabels();
+      updateLiveMetrics();
+
+      lastAssessment = null;
+      document.getElementById('printReportContainer').innerHTML = '';
+      document.getElementById('resultContent').classList.add('hidden');
+      document.getElementById('emptyResultState').classList.remove('hidden');
+      document.getElementById('resultPatientLabel').textContent = 'Model probability & clinical factor breakdown';
+      const badge = document.getElementById('riskTierBadge');
+      badge.textContent = 'Awaiting Input';
+      badge.className = 'inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700 shrink-0';
+    }
+
+    function renderPrediction(data) {
+      document.getElementById('emptyResultState').classList.add('hidden');
+      document.getElementById('resultContent').classList.remove('hidden');
+
+      document.getElementById('resultPatientLabel').textContent = `Case: ${data.patient_label}`;
+
+      const pct = Math.max(0, Math.min(100, data.probability_percent));
+      const arcLength = 276.46;
+      const offset = arcLength * (1 - pct / 100);
+
+      const gaugeArc = document.getElementById('gaugeArc');
+      const progressBar = document.getElementById('riskProgressBar');
+      const probText = document.getElementById('probabilityText');
+      const badge = document.getElementById('riskTierBadge');
+
+      let strokeColor = '#0D9488';
+      let barClass = 'bg-emerald-500';
+      let badgeClass = 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40';
+
+      if (data.risk_level === 'Moderate Risk') {
+        strokeColor = '#D97706';
+        barClass = 'bg-amber-500';
+        badgeClass = 'bg-amber-500/20 text-amber-300 border-amber-400/40';
+      } else if (data.risk_level === 'High Risk') {
+        strokeColor = '#E11D48';
+        barClass = 'bg-rose-500';
+        badgeClass = 'bg-rose-500/20 text-rose-300 border-rose-400/40';
+      }
+
+      gaugeArc.style.stroke = strokeColor;
+      gaugeArc.style.strokeDashoffset = offset.toFixed(2);
+
+      progressBar.className = `h-full rounded-full bar-fill ${barClass}`;
+      progressBar.style.width = `${pct}%`;
+
+      probText.textContent = `${pct.toFixed(1)}%`;
+
+      badge.textContent = data.risk_level;
+      badge.className = `inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border shrink-0 ${badgeClass}`;
+
+      document.getElementById('resBmi').textContent = `${data.computed_features.bmi.toFixed(1)} kg/m²`;
+      document.getElementById('resPulse').textContent = `${data.computed_features.pulse_pressure} mmHg`;
+      document.getElementById('resAgeDays').textContent = `${data.computed_features.age_days.toLocaleString()} d`;
+
+      const severityOrder = { high: 0, moderate: 1, positive: 2 };
+      const sortedFactors = [...data.contributing_factors].sort(
+        (a, b) => severityOrder[a.severity] - severityOrder[b.severity]
+      );
+
+      const flaggedCount = sortedFactors.filter((f) => f.severity !== 'positive').length;
+      document.getElementById('factorCountBadge').textContent =
+        flaggedCount > 0 ? `${flaggedCount} risk factor${flaggedCount > 1 ? 's' : ''} flagged` : 'No elevated flags';
+
+      const listEl = document.getElementById('factorsList');
+      listEl.innerHTML = '';
+
+      for (const factor of sortedFactors) {
+        let cardStyle = 'border-emerald-200/80 bg-emerald-50/40';
+        let pillStyle = 'bg-emerald-100 text-emerald-800';
+        let pillLabel = 'Optimal';
+        let dotColor = 'bg-emerald-500';
+
+        if (factor.severity === 'high') {
+          cardStyle = 'border-rose-200 bg-rose-50/60';
+          pillStyle = 'bg-rose-100 text-rose-800';
+          pillLabel = 'High Impact';
+          dotColor = 'bg-rose-500';
+        } else if (factor.severity === 'moderate') {
+          cardStyle = 'border-amber-200 bg-amber-50/60';
+          pillStyle = 'bg-amber-100 text-amber-800';
+          pillLabel = 'Watch';
+          dotColor = 'bg-amber-500';
+        }
+
+        const li = document.createElement('li');
+        li.className = `rounded-xl border p-3 ${cardStyle}`;
+        li.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full ${dotColor} shrink-0"></span>
+              <span class="text-xs font-bold text-slate-900"></span>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide shrink-0 ${pillStyle}">${pillLabel}</span>
+          </div>
+          <p class="text-xs text-slate-600 mt-1 pl-4 leading-relaxed"></p>
+        `;
+        li.querySelector('span.text-xs.font-bold').textContent = factor.label;
+        li.querySelector('p').textContent = factor.detail;
+        listEl.appendChild(li);
+      }
+    }
+
+    function buildReportBodyMarkup(assessment) {
+      const { payload, result, generatedAt } = assessment;
+      const pct = Math.max(0, Math.min(100, result.probability_percent));
+      const bmi = result.computed_features.bmi;
+      const bmiCat = getBmiCategory(bmi);
+      const pulse = result.computed_features.pulse_pressure;
+      const ageDays = result.computed_features.age_days;
+
+      const severityOrder = { high: 0, moderate: 1, positive: 2 };
+      const sortedFactors = [...result.contributing_factors].sort(
+        (a, b) => severityOrder[a.severity] - severityOrder[b.severity]
+      );
+
+      let tierAccent = '#059669';
+      let tierBg = '#ECFDF5';
+      let tierBorder = '#A7F3D0';
+      if (result.risk_level === 'Moderate Risk') {
+        tierAccent = '#D97706';
+        tierBg = '#FFFBEB';
+        tierBorder = '#FDE68A';
+      } else if (result.risk_level === 'High Risk') {
+        tierAccent = '#E11D48';
+        tierBg = '#FFF1F2';
+        tierBorder = '#FECDD3';
+      }
+
+      const factorRows = sortedFactors
+        .map((f) => {
+          let tag = 'Optimal';
+          let tagColor = '#065F46';
+          let tagBg = '#D1FAE5';
+          let rowBorder = '#A7F3D0';
+          if (f.severity === 'high') {
+            tag = 'High Impact';
+            tagColor = '#9F1239';
+            tagBg = '#FFE4E6';
+            rowBorder = '#FECDD3';
+          } else if (f.severity === 'moderate') {
+            tag = 'Watch';
+            tagColor = '#92400E';
+            tagBg = '#FEF3C7';
+            rowBorder = '#FDE68A';
+          }
+          return `
+            <div style="border: 1px solid ${rowBorder}; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; page-break-inside: avoid;">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <strong style="font-size: 13px; color: #0F172A;">${escapeHtml(f.label)}</strong>
+                <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: ${tagColor}; background: ${tagBg}; padding: 2px 8px; border-radius: 999px;">${tag}</span>
+              </div>
+              <p style="margin: 4px 0 0 0; font-size: 12px; color: #475569; line-height: 1.45;">${escapeHtml(f.detail)}</p>
+            </div>
+          `;
+        })
+        .join('');
+
+      return `
+        <div style="font-family: Inter, system-ui, -apple-system, sans-serif; color: #0F172A;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0F172A; padding-bottom: 14px; margin-bottom: 18px;">
+            <div>
+              <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #0D9488;">CardioRisk · Cardiovascular Risk Assessment Portal</div>
+              <h1 style="margin: 4px 0 2px 0; font-size: 22px; font-weight: 800; color: #0F172A;">Patient Cardiovascular Risk Report</h1>
+              <div style="font-size: 12.5px; font-weight: 700; color: #0F172A; margin-top: 2px;">Case: ${escapeHtml(result.patient_label)}</div>
+              <div style="font-size: 12px; color: #64748B;">Generated: ${escapeHtml(generatedAt)}</div>
+            </div>
+            <div style="text-align: right; font-size: 11px; color: #475569;">
+              <div style="font-weight: 700; color: #0F172A;">HistGradientBoostingClassifier</div>
+              <div>Validation ROC-AUC: 0.80</div>
+            </div>
+          </div>
+
+          <div style="background: ${tierBg}; border: 1px solid ${tierBorder}; border-radius: 12px; padding: 16px 18px; margin-bottom: 18px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px;">
+              <div>
+                <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #475569;">Predicted CVD Risk Probability</div>
+                <div style="font-size: 34px; font-weight: 800; color: #0F172A; line-height: 1.1; margin-top: 2px;">${pct.toFixed(1)}%</div>
+              </div>
+              <span style="display: inline-block; font-size: 13px; font-weight: 700; color: #FFFFFF; background: ${tierAccent}; padding: 6px 14px; border-radius: 999px;">
+                ${escapeHtml(result.risk_level)}
+              </span>
+            </div>
+            <div style="width: 100%; height: 10px; background: #E2E8F0; border-radius: 999px; overflow: hidden;">
+              <div style="width: ${pct}%; height: 100%; background: ${tierAccent};"></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; font-size: 10px; color: #64748B; margin-top: 4px;">
+              <span>0% (Low &lt;40%)</span>
+              <span>40%–65% (Moderate)</span>
+              <span>&gt;65% (High)</span>
+            </div>
+          </div>
+
+          <h2 style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #475569; margin: 0 0 8px 0;">Patient Vitals &amp; Calculated Metrics</h2>
+          <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 18px;">
+            <tbody>
+              <tr>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0; background: #F8FAFC; font-weight: 600; width: 25%;">Age</td>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0; width: 25%;">${escapeHtml(payload.age_years)} yrs (${escapeHtml(ageDays.toLocaleString())} days)</td>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0; background: #F8FAFC; font-weight: 600; width: 25%;">Biological Sex</td>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0; width: 25%;">${payload.gender === 1 ? 'Female' : 'Male'}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0; background: #F8FAFC; font-weight: 600;">Height / Weight</td>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0;">${escapeHtml(payload.height)} cm / ${escapeHtml(payload.weight)} kg</td>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0; background: #F8FAFC; font-weight: 600;">Calculated BMI</td>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0;"><strong>${bmi.toFixed(1)} kg/m²</strong> (${escapeHtml(bmiCat)})</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0; background: #F8FAFC; font-weight: 600;">Blood Pressure</td>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0;"><strong>${escapeHtml(payload.ap_hi)} / ${escapeHtml(payload.ap_lo)} mmHg</strong></td>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0; background: #F8FAFC; font-weight: 600;">Pulse Pressure</td>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0;">${escapeHtml(pulse)} mmHg ${pulse >= 60 ? '(Wide)' : '(Normal)'}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0; background: #F8FAFC; font-weight: 600;">Cholesterol</td>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0;">${escapeHtml(getLabLabel(payload.cholesterol))}</td>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0; background: #F8FAFC; font-weight: 600;">Blood Glucose</td>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0;">${escapeHtml(getLabLabel(payload.gluc))}</td>
+              </tr>
+              <tr>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0; background: #F8FAFC; font-weight: 600;">Smoking / Alcohol</td>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0;">Smoke: ${payload.smoke ? 'Yes' : 'No'} · Alcohol: ${payload.alco ? 'Yes' : 'No'}</td>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0; background: #F8FAFC; font-weight: 600;">Physically Active</td>
+                <td style="padding: 8px 10px; border: 1px solid #E2E8F0;">${payload.active ? 'Yes (Active)' : 'No (Sedentary)'}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h2 style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #475569; margin: 0 0 8px 0;">Flagged Risk Factors &amp; Clinical Indicators</h2>
+          <div>${factorRows}</div>
+
+          <div style="margin-top: 18px; padding-top: 12px; border-top: 1px solid #CBD5E1; font-size: 11px; color: #64748B;">
+            <strong>Disclaimer:</strong> Academic ML clinical screening prototype (HistGradientBoostingClassifier · ROC-AUC: 0.80). Intended for educational demonstration only and not a substitute for professional medical diagnosis.
+          </div>
+        </div>
+      `;
+    }
+
+    function downloadPatientReport() {
+      if (!lastAssessment) return;
+      const reportPayload = {
+        ...lastAssessment.payload,
+        patient_name: lastAssessment.result.patient_label,
+      };
+      const params = new URLSearchParams(
+        Object.entries(reportPayload).map(([k, v]) => [k, String(v)])
+      );
+      const link = document.createElement('a');
+      link.href = `/report?${params.toString()}`;
+      link.setAttribute('download', '');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    function printPatientReport() {
+      if (!lastAssessment) return;
+      document.getElementById('printReportContainer').innerHTML = buildReportBodyMarkup(lastAssessment);
+      window.print();
+    }
+
+    async function refreshHistory() {
+      try {
+        const res = await fetch('/history');
+        if (!res.ok) return;
+        const data = await res.json();
+        historyRecords = data.records || [];
+        document.getElementById('historyCountBadge').textContent = String(historyRecords.length);
+        renderHistoryTable();
+      } catch (_) {
+        // Ignore silent background refresh failures.
+      }
+    }
+
+    function renderComparisonPanel() {
+      const panel = document.getElementById('comparisonPanel');
+      const grid = document.getElementById('comparisonGrid');
+      const selected = historyRecords.filter((r) => selectedCompareIds.includes(r.id));
+      if (selected.length !== 2) {
+        panel.classList.add('hidden');
+        grid.innerHTML = '';
+        return;
+      }
+      panel.classList.remove('hidden');
+      const [a, b] = selected;
+      const rows = [
+        ['Age / Sex', `${a.age_years} yrs · ${a.gender}`, `${b.age_years} yrs · ${b.gender}`],
+        ['Blood Pressure', `${a.bp} mmHg (PP ${a.pulse_pressure})`, `${b.bp} mmHg (PP ${b.pulse_pressure})`],
+        ['BMI', `${a.bmi.toFixed(1)} kg/m²`, `${b.bmi.toFixed(1)} kg/m²`],
+        ['Cholesterol / Glucose', `Chol ${a.cholesterol} · Gluc ${a.gluc}`, `Chol ${b.cholesterol} · Gluc ${b.gluc}`],
+        ['Lifestyle', `Smoke ${a.smoke ? 'Yes' : 'No'} · Active ${a.active ? 'Yes' : 'No'}`, `Smoke ${b.smoke ? 'Yes' : 'No'} · Active ${b.active ? 'Yes' : 'No'}`],
+        ['CVD Risk Score', `${a.probability_percent.toFixed(1)}% (${a.risk_level})`, `${b.probability_percent.toFixed(1)}% (${b.risk_level})`],
+      ];
+
+      grid.innerHTML = `
+        <table class="w-full text-left border-collapse text-xs bg-white rounded-lg overflow-hidden border border-teal-200">
+          <thead class="bg-teal-900 text-white">
+            <tr>
+              <th class="py-2 px-3">Metric</th>
+              <th class="py-2 px-3">${escapeHtml(a.patient_label)}</th>
+              <th class="py-2 px-3">${escapeHtml(b.patient_label)}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200">
+            ${rows
+              .map(
+                ([metric, valA, valB]) => `
+                <tr>
+                  <td class="py-2 px-3 font-semibold text-slate-700 bg-slate-50">${escapeHtml(metric)}</td>
+                  <td class="py-2 px-3 text-slate-900 tabular-nums">${escapeHtml(valA)}</td>
+                  <td class="py-2 px-3 text-slate-900 tabular-nums">${escapeHtml(valB)}</td>
+                </tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderHistoryTable() {
+      const emptyEl = document.getElementById('historyEmptyState');
+      const tableWrap = document.getElementById('historyTableWrapper');
+      const tbody = document.getElementById('historyTableBody');
+
+      if (historyRecords.length === 0) {
+        emptyEl.classList.remove('hidden');
+        tableWrap.classList.add('hidden');
+        tbody.innerHTML = '';
+        selectedCompareIds = [];
+        renderComparisonPanel();
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      tableWrap.classList.remove('hidden');
+      tbody.innerHTML = '';
+
+      for (const rec of historyRecords) {
+        let tierBadge = 'bg-emerald-100 text-emerald-800';
+        if (rec.risk_level === 'Moderate Risk') tierBadge = 'bg-amber-100 text-amber-800';
+        if (rec.risk_level === 'High Risk') tierBadge = 'bg-rose-100 text-rose-800';
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50/80';
+        const isChecked = selectedCompareIds.includes(rec.id);
+
+        tr.innerHTML = `
+          <td class="py-2.5 px-3">
+            <input type="checkbox" class="compare-checkbox rounded border-slate-300 text-teal-600 focus:ring-teal-500 cursor-pointer" ${isChecked ? 'checked' : ''} />
+          </td>
+          <td class="py-2.5 px-3 font-semibold text-slate-900"></td>
+          <td class="py-2.5 px-3 text-slate-700 tabular-nums"></td>
+          <td class="py-2.5 px-3 text-slate-700 tabular-nums"></td>
+          <td class="py-2.5 px-3 text-slate-700 tabular-nums"></td>
+          <td class="py-2.5 px-3 font-bold text-slate-900 tabular-nums"></td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${tierBadge}"></span></td>
+          <td class="py-2.5 px-3 font-mono text-[11px] text-slate-500 tabular-nums"></td>
+        `;
+        const cells = tr.querySelectorAll('td');
+        cells[1].textContent = rec.patient_label;
+        cells[2].textContent = `${rec.age_years} yrs · ${rec.gender}`;
+        cells[3].textContent = rec.bp;
+        cells[4].textContent = `${rec.bmi.toFixed(1)} kg/m²`;
+        cells[5].textContent = `${rec.probability_percent.toFixed(1)}%`;
+        cells[6].querySelector('span').textContent = rec.risk_level;
+        cells[7].textContent = rec.timestamp;
+
+        const cb = tr.querySelector('.compare-checkbox');
+        cb.addEventListener('change', () => {
+          if (cb.checked) {
+            if (selectedCompareIds.length >= 2) {
+              selectedCompareIds.shift();
+            }
+            selectedCompareIds.push(rec.id);
+            renderHistoryTable();
+          } else {
+            selectedCompareIds = selectedCompareIds.filter((id) => id !== rec.id);
+            renderComparisonPanel();
+          }
+        });
+
+        tbody.appendChild(tr);
+      }
+
+      renderComparisonPanel();
+    }
+
+    function setLoading(isLoading) {
+      const btn = document.getElementById('submitBtn');
+      const icon = document.getElementById('submitIcon');
+      const spinner = document.getElementById('submitSpinner');
+      const text = document.getElementById('submitBtnText');
+      btn.disabled = isLoading;
+      icon.classList.toggle('hidden', isLoading);
+      spinner.classList.toggle('hidden', !isLoading);
+      text.textContent = isLoading ? 'Analyzing Clinical Profile...' : 'Analyze Cardiovascular Risk';
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearError();
+
+      const validationError = validateInputs();
+      if (validationError) {
+        showError(validationError);
+        return;
+      }
+
+      const genderVal = Number(document.querySelector('input[name="gender"]:checked').value);
+      const patientNameTrimmed = patientNameInput.value.trim();
+      const payload = {
+        patient_name: patientNameTrimmed || null,
+        age_years: Number(parseFloat(ageInput.value).toFixed(1)),
+        gender: genderVal,
+        height: parseInt(heightInput.value, 10),
+        weight: parseFloat(weightInput.value),
+        ap_hi: parseInt(apHiInput.value, 10),
+        ap_lo: parseInt(apLoInput.value, 10),
+        cholesterol: parseInt(cholesterolSelect.value, 10),
+        gluc: parseInt(glucSelect.value, 10),
+        smoke: smokeCheckbox.checked ? 1 : 0,
+        alco: alcoCheckbox.checked ? 1 : 0,
+        active: activeCheckbox.checked ? 1 : 0,
+      };
+
+      setLoading(true);
+      try {
+        const res = await fetch('/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        const body = await res.json();
+        if (!res.ok) {
+          const msg = Array.isArray(body.detail)
+            ? body.detail.map((d) => d.msg).join(' ')
+            : body.detail || 'Prediction request failed.';
+          showError(msg);
+          return;
+        }
+        lastAssessment = {
+          payload,
+          result: body,
+          generatedAt: new Date().toLocaleString(),
+        };
+        document.getElementById('printReportContainer').innerHTML = buildReportBodyMarkup(lastAssessment);
+        renderPrediction(body);
+        refreshHistory();
+      } catch (err) {
+        showError('Unable to reach the FastAPI prediction server. Ensure the server is running.');
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    [ageInput, heightInput, weightInput, apHiInput, apLoInput].forEach((el) => {
+      el.addEventListener('input', () => {
+        clearError();
+        updateLiveMetrics();
+      });
+    });
+
+    [smokeCheckbox, alcoCheckbox, activeCheckbox].forEach((el) => {
+      el.addEventListener('change', updateToggleLabels);
+    });
+
+    document.getElementById('btnResetForm').addEventListener('click', resetFormAndResults);
+
+    const refCard = document.getElementById('referenceRangesCard');
+    const refBtn = document.getElementById('btnReferenceRanges');
+    function toggleReferenceCard(forceState) {
+      const willOpen = typeof forceState === 'boolean' ? forceState : refCard.classList.contains('hidden');
+      refCard.classList.toggle('hidden', !willOpen);
+      refBtn.setAttribute('aria-expanded', String(willOpen));
+    }
+    refBtn.addEventListener('click', () => toggleReferenceCard());
+    document.getElementById('btnCloseReference').addEventListener('click', () => toggleReferenceCard(false));
+
+    const adminModal = document.getElementById('adminModal');
+    document.getElementById('btnAdminHistory').addEventListener('click', async () => {
+      await refreshHistory();
+      adminModal.classList.remove('hidden');
+    });
+    document.getElementById('btnCloseAdminModal').addEventListener('click', () => {
+      adminModal.classList.add('hidden');
+    });
+    adminModal.addEventListener('click', (e) => {
+      if (e.target === adminModal) adminModal.classList.add('hidden');
+    });
+    document.getElementById('btnClearHistory').addEventListener('click', async () => {
+      await fetch('/history', { method: 'DELETE' });
+      selectedCompareIds = [];
+      await refreshHistory();
+    });
+
+    document.getElementById('btnDownloadReport').addEventListener('click', downloadPatientReport);
+    document.getElementById('btnPrintReport').addEventListener('click', printPatientReport);
+
+    updateToggleLabels();
+    updateLiveMetrics();
+    refreshHistory();
+  </script>
+</body>
+</html>
